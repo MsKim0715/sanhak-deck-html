@@ -150,6 +150,208 @@ body.is-motion-off [data-roadmap-dot]::after, body.is-motion-off [data-roadmap-m
   [data-roadmap-dot]::after, [data-roadmap-media]::after { animation: none !important; }
 }
 
+/* ── 블랙아웃: 전원 플러그를 뽑은 것처럼 앞 장이 그 자리에서 뚝 꺼지고, 검은 화면에 날짜 → 일수 카운트 ──
+   빛 · 진행 바 · HUD 도 페이드 없이 같이 꺼짐 (블랙아웃을 떠날 때는 원래대로 서서히 돌아옴) */
+body.is-blackout, body.is-black { background: #000; }
+/* 검정 배경 장: 검정 · 흰색만 → 주황 마우스 빛은 끄고, 진행 바는 흰색 */
+body.is-black .glow { opacity: 0; }
+body.is-black .progress__fill { background: #fff; }
+body.is-blackout .glow, body.is-blackout .progress { opacity: 0; transition: none; }
+body.is-blackout .hud:not(:hover):not(:focus-within) { opacity: 0; transition: none; }
+.progress { transition: opacity 400ms ease; }
+.deck[data-cut] .slide[data-state="exiting"] { visibility: hidden; }
+
+.blackout {
+  width: 1920px; height: 1080px; position: relative; overflow: hidden;
+  display: grid; place-items: center; background: #000; color: #fff;
+  --bo-hold: 4500ms;   /* 꺼진 뒤 검은 화면만 보이는 시간 → 이후 날짜, 0.45초 뒤 숫자 */
+}
+.blackout__body { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.blackout__range {
+  margin: 0; display: flex; gap: 32px;
+  font-size: 34px; font-weight: 500; letter-spacing: 0.18em; color: rgba(255, 255, 255, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+.blackout__count { margin: 40px 0 0; display: flex; align-items: baseline; gap: 24px; line-height: 1; }
+.blackout__num { display: inline-block; text-align: right; font-size: 320px; font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.blackout__unit { font-size: 96px; font-weight: 700; }
+.blackout__caption { margin: 56px 0 0; font-size: 38px; font-weight: 500; line-height: 1.5; letter-spacing: -0.01em; color: rgba(255, 255, 255, 0.85); opacity: 0; transform: translateY(12px); }
+/* 다 센 뒤(data-counted): 숫자가 자연스럽게 작아지고 → 아래 문구가 떠오름
+   (data-counted 가 빠질 때는 전환 없이 바로 원래 크기로 → 다시 들어올 때 처음부터) */
+.slide[data-counted] .blackout__num { font-size: 200px; transition: font-size 1600ms var(--ease-expo); }
+.slide[data-counted] .blackout__unit { font-size: 64px; transition: font-size 1600ms var(--ease-expo); }
+.slide[data-counted] .blackout__caption { opacity: 1; transform: none; transition: opacity 1000ms ease 700ms, transform 1200ms var(--ease-expo) 700ms; }
+/* 꺼진 화면에서 --bo-hold 동안 멈춘 뒤 → 날짜 → 숫자 (숫자 카운트 시작은 index.html 의 data-delay 와 맞춤) */
+.slide[data-kind="blackout"] :is(.blackout__range, .blackout__count) { opacity: 0; transform: translateY(14px); }
+.slide[data-kind="blackout"]:not([data-state="inactive"]) :is(.blackout__range, .blackout__count) { opacity: 1; transform: none; }
+.slide[data-kind="blackout"]:is([data-state="entering"], [data-state="active"]) .blackout__range { transition: opacity 900ms ease var(--bo-hold), transform 1200ms var(--ease-expo) var(--bo-hold); }
+.slide[data-kind="blackout"]:is([data-state="entering"], [data-state="active"]) .blackout__count { transition: opacity 700ms ease calc(var(--bo-hold) + 450ms), transform 1200ms var(--ease-expo) calc(var(--bo-hold) + 450ms); }
+.slide[data-kind="blackout"] .blackout__body { transition: opacity var(--fade-out) ease; }
+.slide[data-kind="blackout"][data-state="exiting"] .blackout__body { opacity: 0; }
+
+/* ── AI와 개발자 채용: 사례 카드 (검정 · 흰색만) ─────────
+   로고는 필터로 흰색 한 가지로 (data-mono="ready" 는 이미 흰색으로 만든 파일) */
+.case {
+  display: flex; flex-direction: column; background: #000; border: 1px solid rgba(255, 255, 255, 0.2); overflow: hidden;
+  transition: transform 450ms var(--ease), border-color 450ms ease;
+}
+.case:hover { border-color: rgba(255, 255, 255, 0.7); }
+.case__media { height: 112px; flex-shrink: 0; display: grid; place-items: center; border-bottom: 1px solid rgba(255, 255, 255, 0.2); }
+.case__media img { max-width: 52%; max-height: 50px; display: block; filter: brightness(0) invert(1); }
+.case__media img[data-mono="ready"] { filter: none; }
+.case__media svg { display: block; font-family: 'Pretendard', sans-serif; }
+.case__body { flex: 1; display: flex; flex-direction: column; padding: 22px 26px 22px; color: #fff; }
+.case__meta { display: flex; gap: 12px; font-size: 16px; font-weight: 700; letter-spacing: 0.04em; }
+.case__meta span + span { font-weight: 500; letter-spacing: 0; opacity: 0.6; }
+.case__head { margin: 12px 0 0; font-size: 26px; font-weight: 800; line-height: 1.35; letter-spacing: -0.02em; }
+.case__desc { margin: 10px 0 0; font-size: 18px; font-weight: 500; line-height: 1.6; opacity: 0.8; }
+.case__src { margin: auto 0 0; padding-top: 14px; font-size: 14px; font-weight: 500; opacity: 0.45; }
+/* 들어올 때 카드가 왼쪽 위부터 차례로 가볍게 떠오름 → 나가는 동안엔 유지 → 비활성일 때만 초기화 */
+[data-case] { opacity: 0; transform: translateY(16px); }
+.slide:not([data-state="inactive"]) [data-case] { opacity: 1; transform: none; }
+.slide[data-state="entering"] [data-case] {
+  transition: opacity 700ms ease, transform 900ms var(--ease-expo);
+  transition-delay: calc(250ms + var(--i) * 120ms);
+}
+.slide[data-state="active"] [data-case]:hover { transform: translateY(-6px); }
+body.is-motion-off [data-case] { opacity: 1; transform: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { [data-case] { opacity: 1; transform: none; transition: none !important; } }
+
+/* ── AI가 부른 노래 (검정 · 흰색만) ─────────────── */
+.song__top { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.song__eyebrow { font-size: 22px; font-weight: 700; letter-spacing: 0.12em; }
+.song h2 { margin: 24px 0 0; font-size: 104px; font-weight: 800; line-height: 1.15; letter-spacing: -0.035em; }
+.song__artist { margin: 28px 0 0; font-size: 28px; font-weight: 500; color: rgba(255, 255, 255, 0.7); }
+.song__facts { margin: 72px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; }
+.song__facts > div { padding-top: 22px; border-top: 1px solid rgba(255, 255, 255, 0.35); }
+.song__facts dt { font-size: 18px; font-weight: 700; letter-spacing: 0.08em; opacity: 0.6; }
+.song__facts dd { margin: 12px 0 0; font-size: 24px; font-weight: 600; line-height: 1.55; }
+.song__src { margin: 44px 0 0; text-align: center; font-size: 15px; font-weight: 500; color: rgba(255, 255, 255, 0.45); }  /* data-rise 가 opacity 를 쓰므로 흐림은 색으로 */
+
+/* ── 이 발표도 AI로: 가운데 한 문장 (앞줄 → 잠깐 뒤 큰 줄) ── */
+.reveal__lead { margin: 0; font-size: 48px; font-weight: 600; letter-spacing: -0.02em; color: rgba(255, 255, 255, 0.75); }
+.reveal__main { margin: 28px 0 0; font-size: 136px; font-weight: 800; line-height: 1.1; letter-spacing: -0.04em; }
+.reveal__main--md { font-size: 104px; }   /* 긴 문장용 */
+/* 31 좋은 사람들: 문장 + 카드 두 장(학생회 로고 세 개 · 학교 생활 사진). 카드는 사례 카드와 같은 테두리 · 등장 · 호버, 로고와 사진은 원본 색 */
+.people__lead { margin: 0; font-size: 36px; font-weight: 600; letter-spacing: -0.02em; color: rgba(255, 255, 255, 0.75); }
+.people__main { margin: 14px 0 0; font-size: 64px; font-weight: 800; line-height: 1.25; letter-spacing: -0.03em; }
+.people__cards { margin-top: 56px; display: grid; grid-template-columns: 680px minmax(0, 1fr); gap: 36px; }
+.council, .life { display: flex; flex-direction: column; padding: 32px 40px 40px; background: #000; border: 1px solid rgba(255, 255, 255, 0.2); transition: transform 450ms var(--ease), border-color 450ms ease; }
+.council:hover, .life:hover { border-color: rgba(255, 255, 255, 0.7); }
+.pcard__head { margin: 0; padding-bottom: 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.2); font-size: 20px; font-weight: 700; letter-spacing: 0.12em; }
+.council__logos { flex: 1; margin-top: 32px; display: flex; align-items: center; justify-content: space-between; }
+.council__item { margin: 0; width: 180px; display: flex; flex-direction: column; align-items: center; }
+.council__logo { height: 200px; width: 100%; display: grid; place-items: center; }
+.council__logo img { max-height: 200px; max-width: 180px; width: auto; height: auto; display: block; }
+.council__logo img.is-wide { max-width: 160px; }   /* 가로로 넓은 로고는 조금 작게 해 무게를 맞춤 */
+.council__item figcaption { margin-top: 32px; min-height: 70px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.council__item figcaption span { font-size: 18px; font-weight: 500; color: rgba(255, 255, 255, 0.6); white-space: nowrap; }
+.council__item figcaption b { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+.life__photo { margin: 32px 0 0; aspect-ratio: 1800 / 1031; overflow: hidden; }
+.life__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body.is-reflow .people__lead { font-size: 22px; }
+body.is-reflow .people__main { font-size: 32px; }
+body.is-reflow .people__cards { grid-template-columns: 1fr; gap: 24px; margin-top: 32px; }
+body.is-reflow .council, body.is-reflow .life { padding: 24px; }
+body.is-reflow .council__logo { height: 120px; }
+body.is-reflow .council__logo img { max-height: 120px; max-width: 100px; }
+body.is-reflow .council__item { width: 30%; }
+body.is-reflow .council__item figcaption span { font-size: 13px; white-space: normal; text-align: center; }
+body.is-reflow .council__item figcaption b { font-size: 18px; }
+/* 32 다시 꿈꾸는 어른: 검정 → (다음을 누르면) 원래 템플릿 색으로 천천히 밝아짐
+   배경 #000 → var(--bg), 글자 흰색 → 크림, 가운데서 오렌지 빛이 번지고, “꿈꾸는”이 포인트 색으로 */
+.dawn { background: #000; color: #fff; transition: background-color 2200ms ease, color 2200ms ease; }
+.dawn__light {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0; transform: scale(0.85);
+  background: radial-gradient(ellipse 60% 55% at 50% 58%, rgba(249, 115, 22, 0.20), rgba(249, 115, 22, 0.06) 45%, transparent 75%);
+  transition: opacity 2600ms ease 200ms, transform 3200ms var(--ease-expo) 200ms;
+}
+.dawn__lead { transition: color 2200ms ease; }
+.dawn__main em { font-style: normal; color: inherit; transition: color 1600ms ease 900ms; }
+.slide[data-beat-on] .dawn { background: var(--bg); color: var(--text); }
+.slide[data-beat-on] .dawn__light { opacity: 1; transform: none; }
+.slide[data-beat-on] .dawn__lead { color: var(--text-2); }
+.slide[data-beat-on] .dawn__main em { color: var(--accent); }
+.slide[data-beat-on] .dawn__main { transition: opacity 1400ms ease 300ms, transform 1600ms var(--ease-expo) 300ms; }
+body.is-dawn { transition: background-color 2200ms ease; }   /* 바깥 여백도 함께 */
+.slide[data-beat-on="set"] :is(.dawn, .dawn__light, .dawn__lead, .dawn__main, .dawn__main em),
+body.is-motion-off :is(.dawn, .dawn__light, .dawn__lead, .dawn__main em) { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { :is(.dawn, .dawn__light, .dawn__lead, .dawn__main em), body.is-dawn { transition: none !important; } }
+/* 33 더 밝게: 원래 템플릿 색. 강조(em)는 포인트 색, 마지막 “밝게 빛나는”은 들어온 뒤 은은하게 빛남 */
+.dawn__light.is-lit { opacity: 1; transform: none; transition: none; }
+.shine em { font-style: normal; color: var(--accent); }
+.shine__young { margin: 0; font-size: 64px; font-weight: 800; letter-spacing: -0.03em; }
+.shine__time { margin: 28px 0 0; font-size: 36px; font-weight: 600; line-height: 1.5; letter-spacing: -0.02em; color: var(--text-2); }
+.shine__rule { display: block; margin: 64px 0; width: 44px; height: 5px; background: var(--accent); }
+.shine__main { margin: 0; font-size: 72px; font-weight: 800; line-height: 1.3; letter-spacing: -0.03em; }
+.shine__main em { text-shadow: 0 0 0 rgba(249, 115, 22, 0); transition: text-shadow 2000ms ease; }
+.slide[data-state="active"] .shine__main em { text-shadow: 0 0 48px rgba(249, 115, 22, 0.55); transition-delay: 1100ms; }
+body.is-motion-off .shine__main em { transition: none; }
+body.is-reflow .shine__young { font-size: 34px; }
+body.is-reflow .shine__time { font-size: 20px; }
+body.is-reflow .shine__rule { margin: 36px 0; }
+body.is-reflow .shine__main { font-size: 32px; }
+/* 34 인사: 흰 배경만. 회색(var(--bg))에서 흰색으로 천천히 밝아지며 들어옴 */
+body.is-white { background: #fff; transition: background-color 1400ms ease; }
+body.is-white .glow, body.is-white .progress { opacity: 0; }
+body.is-white .hud:not(:hover):not(:focus-within) { opacity: 0; }
+.whiteout { background: #fff; color: #1E1E20; }
+.slide:is([data-state="entering"], [data-state="active"]) .whiteout { animation: to-white 1400ms ease both; }
+@keyframes to-white { from { background-color: #1E1E20; } to { background-color: #fff; } }
+/* "지금까지" / "게임영상학과 김민섭" / "이었습니다." → 다음을 누르면
+   위아래 줄은 위·아래로 살짝 흩어지며 흐려지고, "게임영상학과"는 좌우에서 가운데로 모이며 사라지고 → "김민섭," (쉼표 강조)
+   .bye__sq: 칸 너비(1fr → 0fr)와 글자 가로 크기(scaleX 1 → 0)를 함께 줄여, 남은 글자가 가운데로 모임 */
+.bye { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 20px; font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
+.bye__fade { display: block; font-size: 60px; font-weight: 700; line-height: 1.2; transition: opacity 900ms ease, transform 1200ms var(--ease-expo), filter 900ms ease; }
+.slide[data-beat-on] .bye__fade { opacity: 0; filter: blur(8px); }
+.slide[data-beat-on] .bye__fade--up { transform: translateY(-24px); }
+.slide[data-beat-on] .bye__fade--down { transform: translateY(24px); }
+.bye__line { display: inline-flex; align-items: flex-start; font-size: 104px; line-height: 1.2; }
+.bye__sq { display: inline-grid; grid-template-columns: 1fr; transition: grid-template-columns 1000ms cubic-bezier(0.65, 0, 0.35, 1); }
+.bye__sq > span { min-width: 0; overflow: hidden; display: block; transform-origin: center; transition: transform 1000ms cubic-bezier(0.65, 0, 0.35, 1), opacity 800ms ease 200ms; }
+.bye__sq--in { grid-template-columns: 0fr; }
+.bye__sq--in > span { overflow: visible; }   /* 쉼표 꼬리가 잘리지 않게 (처음엔 투명 · 폭 0이라 보이지 않음) */
+.slide[data-beat-on] .bye__sq { grid-template-columns: 0fr; transition-delay: 250ms; }
+.slide[data-beat-on] .bye__sq > span { transform: scaleX(0); opacity: 0; transition-delay: 250ms, 450ms; }
+.slide[data-beat-on] .bye__sq--in { grid-template-columns: 1fr; transition-delay: 1150ms; }
+.slide[data-beat-on] .bye__sq--in > span { transform: none; opacity: 1; }
+.bye__comma { color: var(--accent); font-size: 1.5em; line-height: 0.8; }
+.slide[data-beat-on] .bye__sq--in > .bye__comma { transition: opacity 600ms ease 1250ms, transform 900ms cubic-bezier(0.34, 1.56, 0.64, 1) 1250ms; }
+.slide[data-beat-on="set"] :is(.bye__fade, .bye__sq, .bye__sq > span, .bye__comma), body.is-motion-off :is(.bye__fade, .bye__sq, .bye__sq > span, .bye__comma) { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { :is(.bye__fade, .bye__sq, .bye__sq > span, .bye__comma) { transition: none !important; } .whiteout { animation: none !important; } }
+body.is-reflow .bye__line { font-size: 40px; }
+body.is-reflow .bye__fade { font-size: 26px; }
+body.is-reflow .reveal__lead { font-size: 26px; }
+body.is-reflow .reveal__main, body.is-reflow .reveal__main--md { font-size: 48px; }
+
+/* ── 주방 아르바이트: 컬러 사진 + 문장 ── */
+.kitchen__photo { margin: 0; flex-shrink: 0; width: 600px; height: 800px; overflow: hidden; }
+.kitchen__photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; display: block; }   /* 처음엔 원본 색, 단계가 펼쳐지면 흑백 (data-beat-gray) */
+.kitchen__lead { margin: 0; font-size: 36px; font-weight: 600; color: rgba(255, 255, 255, 0.6); }
+.kitchen__main { margin: 24px 0 0; font-size: 64px; font-weight: 600; line-height: 1.45; letter-spacing: -0.03em; color: rgba(255, 255, 255, 0.72); }
+.kitchen__main b { font-weight: 800; color: #fff; }
+.kitchen__fear { margin: 96px 0 0; font-size: 56px; font-weight: 800; letter-spacing: -0.03em; }
+/* 한 장 안의 다음 단계: 다음을 누르면(.slide[data-beat-on]) 글이 떠오르고 사진이 흑백으로 */
+[data-beat] { opacity: 0; transform: translateY(16px); transition: opacity 700ms var(--ease-expo), transform 900ms var(--ease-expo); }
+.slide[data-beat-on] [data-beat] { opacity: 1; transform: none; }
+[data-beat-gray] { filter: grayscale(0); transition: filter 1400ms ease; }
+.slide[data-beat-on] [data-beat-gray] { filter: grayscale(1); }
+.slide[data-beat-on="set"] :is([data-beat], [data-beat-gray]), body.is-motion-off :is([data-beat], [data-beat-gray]) { transition: none; }
+@media (prefers-reduced-motion: reduce) { :is([data-beat], [data-beat-gray]) { transition: none; } }
+body.is-reflow .kitchen__photo { width: 100%; height: 420px; }
+body.is-reflow .kitchen__main { font-size: 36px; }
+body.is-reflow .kitchen__fear { margin-top: 48px; font-size: 32px; }
+
+/* 공통: 요소가 차례로 가볍게 떠오름 (data-rise + --i) → 나가는 동안엔 유지 → 비활성일 때만 초기화 */
+[data-rise] { opacity: 0; transform: translateY(16px); }
+.slide:not([data-state="inactive"]) [data-rise] { opacity: 1; transform: none; }
+.slide:is([data-state="entering"], [data-state="active"]) [data-rise] {
+  transition: opacity 700ms ease, transform 900ms var(--ease-expo);
+  transition-delay: calc(250ms + var(--i, 0) * 140ms);
+}
+body.is-motion-off [data-rise] { opacity: 1; transform: none; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { [data-rise] { opacity: 1; transform: none; transition: none !important; } }
+
 /* ── 챕터 전환 슬라이드 ───────────────────────────── */
 .chapter__body { position: relative; display: flex; flex-direction: column; margin-top: -60px; }
 .chapter__ghost {
@@ -340,6 +542,7 @@ body.is-motion-off [data-hero] img,
 body.is-motion-off [data-step],
 body.is-motion-off .progress__fill { transition: none !important; }
 body.is-motion-off .flow-trace--impl { animation: none; }
+body.is-motion-off .slide[data-kind="blackout"] * { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .slide main { transform: none !important; }
   .glow { display: none; }
@@ -347,6 +550,7 @@ body.is-motion-off .flow-trace--impl { animation: none; }
   .slide[data-kind="chapter"] *, .slide[data-kind="chapter"] *::before { transition: none !important; }
   .slide main, [data-hero] img, [data-step], .progress__fill { transition: none !important; }
   .flow-trace--impl { animation: none; }
+  .slide[data-kind="blackout"] * { transition: none !important; }
 }
 
 /* ==========================================================
@@ -396,6 +600,15 @@ body.is-reflow .chapter__num { font-size: 140px; }
 body.is-reflow .chapter__title { font-size: 64px; }
 body.is-reflow .chapter__body { margin-top: 0; }
 body.is-reflow .ch-index { position: static !important; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 48px; }
+body.is-reflow .blackout { place-items: center; }
+body.is-reflow .blackout__range { font-size: 20px; gap: 16px; letter-spacing: 0.1em; }
+body.is-reflow .blackout__num { font-size: 168px; }
+body.is-reflow .blackout__unit { font-size: 56px; }
+body.is-reflow .slide[data-counted] .blackout__num { font-size: 112px; }
+body.is-reflow .slide[data-counted] .blackout__unit { font-size: 40px; }
+body.is-reflow .blackout__caption { font-size: 24px; padding: 0 24px; }
+body.is-reflow .song h2 { font-size: 56px; }
+body.is-reflow .song__facts { margin-top: 40px; gap: 24px; }
 body.is-reflow .hud { left: 12px; right: 12px; justify-content: space-between; opacity: 1; }
 body.is-reflow .hud__project { max-width: 40vw; }
 
@@ -406,6 +619,7 @@ body.is-reflow .hud__project { max-width: 40vw; }
   .deck { position: static; transform: none; width: auto; height: auto; }
   .slide { position: relative; width: 1920px; height: 1080px; visibility: visible; break-after: page; }
   .slide main { opacity: 1 !important; }
+  .blackout__range, .blackout__count, .blackout__caption, [data-case], [data-rise], [data-beat] { opacity: 1 !important; transform: none !important; }
   .hud, .progress, .index, .player__bar, .player__big, .flow-layer, .skip { display: none !important; }
 }
 

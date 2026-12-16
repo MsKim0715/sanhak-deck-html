@@ -533,6 +533,7 @@ function setState(slide, state) {
   const hidden = state === 'inactive' || state === 'exiting';
   slide.inert = hidden;
   slide.setAttribute('aria-hidden', hidden ? 'true' : 'false');
+  if (state === 'inactive') slide.removeAttribute('data-beat-on');   // 다시 들어오면 단계부터 새로
 }
 
 function go(index, opts = {}) {
@@ -543,7 +544,11 @@ function go(index, opts = {}) {
   busy = true; dest = index;
   deck.dataset.dir = index > current ? 'next' : 'prev';   // 들어오고 나가는 방향
   const instant = opts.instant || !motionOK();
-  const out = instant ? 0 : ms('--fade-out', 450);
+  // 블랙아웃 장으로 갈 때는 앞 장이 페이드 없이 그 자리에서 뚝 꺼짐 (css: .deck[data-cut])
+  const cut = slides[index].dataset.kind === 'blackout';
+  deck.toggleAttribute('data-cut', cut);
+  if (cut) body.classList.add('is-blackout');
+  const out = instant || cut ? 0 : ms('--fade-out', 450);
   const inn = instant ? 0 : Math.max(ms('--fade-in', 700), CONFIG.transition === 'slide' ? ms('--move-in', 800) : 0);
   const prev = slides[current];
 
@@ -570,12 +575,41 @@ function go(index, opts = {}) {
 }
 // 전환 중이면 도착할 장을 기준으로 한 칸만 예약 (연타해도 여러 장을 건너뛰지 않음)
 const base = () => (busy ? dest : current);
-const next = () => go(base() + 1);
-const prev = () => go(base() - 1);
+// 한 장 안의 다음 단계 (data-beat): 다음을 한 번 더 눌러야 등장
+// 장에 data-beat-on 을 붙이면 css 가 data-beat 를 띄우고 data-beat-gray 사진을 흑백으로 바꿈
+const hasBeat = (s) => !!s && !!s.querySelector('[data-beat]');
+function next() {
+  const s = slides[base()];
+  if (hasBeat(s) && !s.hasAttribute('data-beat-on')) {
+    if (current === base()) {   // 장이 이미 들어와 있으면 단계를 펼침
+      s.setAttribute('data-beat-on', 'go');
+      if (s.hasAttribute('data-dawn')) body.classList.add('is-dawn');   // 밝아지는 장: 바깥 여백도 천천히 밝아지게
+      syncTone(s);
+    }
+    return;                                                         // 아직 앞 장이 나가는 중이면 입력을 버림 (단계를 건너뛰지 않음)
+  }
+  go(base() + 1);
+}
+function prev() {
+  const s = slides[base()];
+  if (!busy && hasBeat(s) && s.hasAttribute('data-beat-on')) { s.removeAttribute('data-beat-on'); if (s.hasAttribute('data-dawn')) body.classList.add('is-dawn'); syncTone(s); return; }   // 펼친 단계를 먼저 접음
+  go(base() - 1);
+}
 
+// 바깥 여백(body) 색: 블랙아웃 · 검정 장이면 검정. data-dawn 장은 단계를 펼치면 원래 템플릿 색으로 밝아짐
+function syncTone(slide) {
+  const lit = slide.hasAttribute('data-dawn') && slide.hasAttribute('data-beat-on');
+  body.classList.toggle('is-blackout', slide.dataset.kind === 'blackout');
+  body.classList.toggle('is-black', (slide.dataset.kind === 'blackout' || slide.dataset.tone === 'black') && !lit);
+  body.classList.toggle('is-white', slide.dataset.tone === 'white');
+}
 function onEnter(slide) {
   if (reflow) slide.scrollTop = 0;
+  if (hasBeat(slide) && deck.dataset.dir === 'prev') slide.setAttribute('data-beat-on', 'set');   // 뒤에서 돌아오면 단계가 펼쳐진 채로
+  body.classList.remove('is-dawn');   // 장을 넘길 때 바깥 여백 색은 바로 바뀜
+  syncTone(slide);
   startLoops(slide);
+  startCount(slide);
   slide.querySelectorAll('.player video').forEach((v) => {
     v.currentTime = 0;
     if (CONFIG.videoAutoplay && motionOK()) later(() => { if (slides[current] === slide) v.play().catch(() => {}); }, 600);
@@ -583,8 +617,39 @@ function onEnter(slide) {
 }
 function onLeave(slide) {
   stopLoops(slide);
+  stopCount(slide);
   slide.querySelectorAll('.zoomable').forEach((im) => { im.style.transform = ''; im.classList.remove('is-tilting'); });
   slide.querySelectorAll('video').forEach((v) => v.pause());
+}
+
+/* 일수 카운트: data-from ~ data-to 사이의 날 수를 0부터 세어 올림 (블랙아웃 장)
+   data-delay(ms) 뒤에 시작해 data-duration(ms) 동안 올라가고, 끝으로 갈수록 조금씩 느려짐
+   다 세면 장에 data-counted 를 붙임 → css 가 숫자를 줄이고 아래 문구를 띄움 */
+const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+function startCount(slide) {
+  const counters = slide.querySelectorAll('[data-countup]');
+  if (!counters.length) return;
+  slide.removeAttribute('data-counted');
+  counters.forEach((el) => {
+    cancelAnimationFrame(el._raf);
+    const end = daysBetween(el.dataset.from, el.dataset.to);
+    // 자릿수가 늘어나도 가운데 정렬이 흔들리지 않게 최종 숫자 너비로 고정 (em 단위라 글자 크기가 줄면 같이 줄어듦)
+    el.style.width = ''; el.textContent = end;
+    el.style.width = (el.offsetWidth / parseFloat(getComputedStyle(el).fontSize)).toFixed(3) + 'em';
+    if (!motionOK()) { slide.setAttribute('data-counted', ''); return; }
+    el.textContent = 0;
+    const t0 = performance.now() + (+el.dataset.delay || 1500), dur = +el.dataset.duration || 2400;
+    const step = (now) => {
+      const r = Math.min(1, Math.max(0, (now - t0) / dur));
+      el.textContent = Math.round(end * (1 - Math.pow(1 - r, 2)));
+      if (r < 1) el._raf = requestAnimationFrame(step);
+      else slide.setAttribute('data-counted', '');
+    };
+    el._raf = requestAnimationFrame(step);
+  });
+}
+function stopCount(slide) {
+  slide.querySelectorAll('[data-countup]').forEach((el) => { cancelAnimationFrame(el._raf); el.textContent = daysBetween(el.dataset.from, el.dataset.to); });
 }
 
 /* HUD · 진행률 · 스크린 리더 안내 */
@@ -641,8 +706,9 @@ document.addEventListener('keydown', (e) => {
   const activeIdx = (nav) => [...nav.children].findIndex((d) => d.hasAttribute('style'));
   const firstOf = [];
   slides.forEach((s, i) => {
-    const nav = navOf(s); if (!nav) return;
-    const a = activeIdx(nav);
+    const nav = navOf(s);
+    // 목차가 없는 장(블랙아웃 등)은 data-nav-section 으로 어느 섹션의 시작인지 지정
+    const a = s.dataset.navSection ? +s.dataset.navSection : nav ? activeIdx(nav) : -1;
     if (a >= 0 && firstOf[a] === undefined) firstOf[a] = i;
   });
   slides.forEach((s) => {
@@ -747,7 +813,7 @@ function toggleMotion(force) {
   $('motion').setAttribute('aria-label', motionOff ? '애니메이션 다시 재생' : '애니메이션 일시정지');
   const s = slides[current];
   if (!s) return;
-  if (motionOff) { const L = loops.get(s); if (L) { L.running = false; L.flows.forEach((f) => f.renderStatic()); } s.querySelectorAll('video').forEach((v) => v.pause()); }
+  if (motionOff) { const L = loops.get(s); if (L) { L.running = false; L.flows.forEach((f) => f.renderStatic()); } s.querySelectorAll('video').forEach((v) => v.pause()); startCount(s); }
   else { startLoops(s); }
 }
 $('motion').addEventListener('click', () => toggleMotion());
@@ -771,7 +837,7 @@ addEventListener('pointermove', (e) => {
    · 스크린샷 기울기 (마우스 위치를 따라 살짝 3D로 기울어짐)
    · 마우스를 따라다니는 빛, 챕터 배경 숫자 패럴랙스 */
 if (CONFIG.transition === 'fade') body.classList.add('is-fade-only');
-const zoomables = [...deck.querySelectorAll('main img')].filter((im) => !im.closest('[data-diag], [data-hero], .player'));
+const zoomables = [...deck.querySelectorAll('main img')].filter((im) => !im.closest('[data-diag], [data-hero], .player, .case, .kitchen__photo, .council, .life'));
 if (CONFIG.lightbox || CONFIG.tilt) zoomables.forEach((im) => im.classList.add('zoomable'));
 
 let lb = null;
